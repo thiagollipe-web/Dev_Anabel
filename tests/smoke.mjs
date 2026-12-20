@@ -43,9 +43,9 @@ const routes=[
     body:"# Tutorial\n\n```javascript\nconst resultado = 99;\nconsole.log(resultado);\n```"
   },
   {
-    pattern:"https://dev-anabel.vercel.app/api/gemini",
+    pattern:"**/api/chat",
     contentType:"application/json",
-    body:{text:"Resposta remota de teste",provider:"gemini",model:"gemini-2.5-flash"}
+    body:{text:"Resposta remota de teste",model:"slm"}
   },
   {
     pattern:"https://api.mymemory.translated.net/**",
@@ -83,7 +83,7 @@ const aiSmoke=await page.evaluate(async()=>{
   await window.DevAnabel.answer("teste remoto da inteligência artificial");
   return window.DevAnabel.state.history.slice(-4);
 });
-if(!aiSmoke.some(x=>x.includes("ANABEL [GEMINI]: Resposta remota de teste"))) throw new Error("Gateway Gemini/Groq não foi chamado pelo frontend: "+JSON.stringify(aiSmoke));
+if(!aiSmoke.some(x=>x.includes("ANABEL [ORACLE/SLM]: Resposta remota de teste"))) throw new Error("Backend Oracle (ANABEL_API_ENDPOINT) não foi chamado pelo frontend: "+JSON.stringify(aiSmoke));
 
 const runtimeTest=await page.evaluate(()=>new Promise(resolve=>{
   const timer=setTimeout(()=>resolve({ok:false,text:"",src:document.querySelector("#sandbox").src}),4000);

@@ -10,7 +10,7 @@ if(!html.includes('sandbox="allow-scripts"')) throw new Error("Sandbox ausente")
 if(!html.includes('id="review"')||!html.includes('id="corrected-output"')) throw new Error("Painel de revisão ausente");
 if(/AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z_-]{20,}/i.test(html)) throw new Error("Chave de API exposta no frontend");
 
-const browser=await chromium.launch({headless:true,channel:"chrome"});
+const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1280,height:900}});
 const errors=[];
 page.on("console",m=>{if(m.type()==="error")errors.push("console: "+m.text())});
@@ -33,6 +33,11 @@ const routes=[
     body:{items:[{full_name:"test/canvas",html_url:"https://github.com/test/canvas",description:"Canvas test",stargazers_count:42}]}
   },
   {
+    pattern:"https://api.github.com/repos/**",
+    contentType:"application/json",
+    body:{tree:[]}
+  },
+  {
     pattern:"https://raw.githubusercontent.com/**",
     contentType:"text/plain",
     body:"const remoto = 7;"
@@ -43,9 +48,9 @@ const routes=[
     body:"# Tutorial\n\n```javascript\nconst resultado = 99;\nconsole.log(resultado);\n```"
   },
   {
-    pattern:"https://dev-anabel.vercel.app/api/gemini",
+    pattern:"**/api/chat",
     contentType:"application/json",
-    body:{text:"Resposta remota de teste",provider:"gemini",model:"gemini-2.5-flash"}
+    body:{text:"Resposta remota de teste",model:"slm"}
   },
   {
     pattern:"https://api.mymemory.translated.net/**",
@@ -83,7 +88,7 @@ const aiSmoke=await page.evaluate(async()=>{
   await window.DevAnabel.answer("teste remoto da inteligência artificial");
   return window.DevAnabel.state.history.slice(-4);
 });
-if(!aiSmoke.some(x=>x.includes("ANABEL [GEMINI]: Resposta remota de teste"))) throw new Error("Gateway Gemini/Groq não foi chamado pelo frontend: "+JSON.stringify(aiSmoke));
+if(!aiSmoke.some(x=>x.includes("ANABEL [ORACLE/SLM]: Resposta remota de teste"))) throw new Error("Backend Oracle (ANABEL_API_ENDPOINT) não foi chamado pelo frontend: "+JSON.stringify(aiSmoke));
 
 const runtimeTest=await page.evaluate(()=>new Promise(resolve=>{
   const timer=setTimeout(()=>resolve({ok:false,text:"",src:document.querySelector("#sandbox").src}),4000);
@@ -260,7 +265,13 @@ if(!generated.includes("<!doctype html>")||!generated.includes("REINO DOS 16 TUR
 await page.evaluate(() => window.DevAnabel.run(document.querySelector("#editor").value));
 await page.locator("#sandbox").waitFor({state:"attached"});
 const gameFrame=page.frameLocator("#sandbox");
-await gameFrame.locator("h1").waitFor({state:"visible",timeout:5000});
+try{
+  await gameFrame.locator("h1").waitFor({state:"visible",timeout:5000});
+}catch(err){
+  const sandboxSrc=await page.evaluate(()=>document.querySelector("#sandbox").src);
+  const frames=page.frames().map(f=>f.url()).join(" , ");
+  throw new Error("Jogo não apareceu no Sandbox: "+err.message+" | src: "+sandboxSrc+" | frames: "+frames+" | erros: "+errors.join(" || "));
+}
 const frameText=await gameFrame.locator("body").innerText();
 if(!frameText.includes("REINO DOS 16 TURNOS")) throw new Error("Sandbox não executou o jogo");
 
@@ -278,12 +289,15 @@ await page.evaluate(async()=>{
   const file=new File(["const quebrado = ;"],"erro.js",{type:"text/javascript"});
   const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));
 });
-await page.waitForTimeout(900);
+await page.waitForFunction(()=>window.DevAnabel.state.autonomous.candidateCount>0&&window.DevAnabel.state.history.some(x=>x.includes("GATILHO AUTÔNOMO")),null,{timeout:10000}).catch(()=>{});
 const autoFile=await page.evaluate(()=>({
   history:window.DevAnabel.state.history.filter(x=>x.includes("GATILHO AUTÔNOMO")),
   candidates:window.DevAnabel.state.autonomous.candidateCount
 }));
-if(autoFile.history.length<1||autoFile.candidates<1) throw new Error("Gatilho autônomo de arquivo não disparou");
+if(autoFile.history.length<1||autoFile.candidates<1){
+  const dbg=await page.evaluate(()=>({tail:window.DevAnabel.state.history.slice(-12),auto:window.DevAnabel.state.autonomous}));
+  throw new Error("Gatilho autônomo de arquivo não disparou: "+JSON.stringify({gatilho:autoFile.history,candidatos:autoFile.candidates,ultimaBusca:dbg.auto.lastQuery,motivo:dbg.auto.lastReason,historico:dbg.tail})+" | erros: "+errors.join(" || "));
+}
 
 await page.evaluate(()=>window.DevAnabel.loadUrl("https://github.com/test/repo/blob/main/app.js"));
 await page.waitForTimeout(100);
@@ -312,8 +326,8 @@ if(autonomous.code!=="const resultado = 99;\nconsole.log(resultado);"||autonomou
 
 await page.evaluate(()=>window.DevAnabel.answer("explique um assunto totalmente desconhecido"));
 await page.waitForTimeout(100);
-const translated=await page.evaluate(()=>window.DevAnabel.state.history.some(x=>x.includes("Uma função é um bloco reutilizável")));
-if(!translated) throw new Error("Rota de tradução não funcionou");
+const unknownTopic=await page.evaluate(()=>window.DevAnabel.state.history.slice(-3).some(x=>x.includes("ANABEL [ORACLE/SLM]: Resposta remota de teste")));
+if(!unknownTopic) throw new Error("Pergunta sobre assunto desconhecido não foi para o backend Oracle");
 
 await page.setViewportSize({width:390,height:780});
 const mobile=await page.evaluate(()=>{
@@ -322,6 +336,7 @@ const mobile=await page.evaluate(()=>{
   return getComputedStyle(p).display;
 });
 if(mobile!=="flex") throw new Error("Layout mobile falhou");
+const beforeReload=await page.evaluate(()=>document.querySelector("#editor").value);
 await page.reload();
 await page.waitForTimeout(150);
 const restored=await page.evaluate(()=>({
@@ -329,7 +344,8 @@ const restored=await page.evaluate(()=>({
   status:document.querySelector("#status")?.textContent||"",
   lines:document.querySelector("#line-numbers")?.textContent||""
 }));
-if(restored.value!=="const js = true;"||!restored.status.includes("Sessão anterior recuperada")||restored.lines!=="1") {
+const expectedLines=beforeReload.split("\n").map((_,i)=>String(i+1)).join("\n");
+if(restored.value!==beforeReload||!restored.status.includes("Sessão anterior recuperada")||restored.lines!==expectedLines) {
   throw new Error("Persistência após F5 falhou: "+JSON.stringify(restored));
 }
 

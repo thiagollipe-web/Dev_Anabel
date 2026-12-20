@@ -33,6 +33,11 @@ const routes=[
     body:{items:[{full_name:"test/canvas",html_url:"https://github.com/test/canvas",description:"Canvas test",stargazers_count:42}]}
   },
   {
+    pattern:"https://api.github.com/repos/**",
+    contentType:"application/json",
+    body:{tree:[]}
+  },
+  {
     pattern:"https://raw.githubusercontent.com/**",
     contentType:"text/plain",
     body:"const remoto = 7;"
@@ -284,7 +289,7 @@ await page.evaluate(async()=>{
   const file=new File(["const quebrado = ;"],"erro.js",{type:"text/javascript"});
   const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));
 });
-await page.waitForTimeout(900);
+await page.waitForFunction(()=>window.DevAnabel.state.autonomous.candidateCount>0&&window.DevAnabel.state.history.some(x=>x.includes("GATILHO AUTÔNOMO")),null,{timeout:10000}).catch(()=>{});
 const autoFile=await page.evaluate(()=>({
   history:window.DevAnabel.state.history.filter(x=>x.includes("GATILHO AUTÔNOMO")),
   candidates:window.DevAnabel.state.autonomous.candidateCount

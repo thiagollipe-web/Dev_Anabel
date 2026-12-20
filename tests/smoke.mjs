@@ -326,8 +326,8 @@ if(autonomous.code!=="const resultado = 99;\nconsole.log(resultado);"||autonomou
 
 await page.evaluate(()=>window.DevAnabel.answer("explique um assunto totalmente desconhecido"));
 await page.waitForTimeout(100);
-const translated=await page.evaluate(()=>window.DevAnabel.state.history.some(x=>x.includes("Uma função é um bloco reutilizável")));
-if(!translated) throw new Error("Rota de tradução não funcionou");
+const unknownTopic=await page.evaluate(()=>window.DevAnabel.state.history.slice(-3).some(x=>x.includes("ANABEL [ORACLE/SLM]: Resposta remota de teste")));
+if(!unknownTopic) throw new Error("Pergunta sobre assunto desconhecido não foi para o backend Oracle");
 
 await page.setViewportSize({width:390,height:780});
 const mobile=await page.evaluate(()=>{

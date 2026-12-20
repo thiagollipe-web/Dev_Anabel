@@ -738,6 +738,17 @@ canvas{display:block;background:#000;border:2px solid var(--border);box-shadow:0
     return found.slice(0,10);
   }
 
+  function inferSearchTopic(code,reason){
+    const n=norm(String(code||"")+" "+String(reason||""));
+    if(/cors|cross.?origin/.test(n))return "JavaScript CORS error solution";
+    if(/failed to fetch|fetch|network/.test(n))return "JavaScript fetch error handling";
+    if(/canvas|getcontext|requestanimationframe/.test(n))return "JavaScript Canvas game example";
+    if(/pyodide|python/.test(n))return "Python browser Pyodide example";
+    if(/dom|queryselector|eventlistener|touch/.test(n))return "JavaScript DOM events example";
+    if(/syntaxerror|unexpected token|referenceerror|typeerror/.test(n))return "JavaScript runtime error solution";
+    if(/game|jogo|sprite|player|enemy|score/.test(n))return "JavaScript 2D game implementation";
+    return "JavaScript implementation example";
+  }
   function cleanSearchTopic(query){
     let q=String(query||"").replace(/\s+/g," ").trim();
     q=q.replace(/^(anabel[\s,:-]*)/i,"");

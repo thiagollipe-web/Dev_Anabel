@@ -10,7 +10,7 @@ if(!html.includes('sandbox="allow-scripts"')) throw new Error("Sandbox ausente")
 if(!html.includes('id="review"')||!html.includes('id="corrected-output"')) throw new Error("Painel de revisão ausente");
 if(/AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z_-]{20,}/i.test(html)) throw new Error("Chave de API exposta no frontend");
 
-const browser=await chromium.launch({headless:true,channel:"chrome"});
+const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1280,height:900}});
 const errors=[];
 page.on("console",m=>{if(m.type()==="error")errors.push("console: "+m.text())});

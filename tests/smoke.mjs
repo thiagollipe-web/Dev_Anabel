@@ -336,6 +336,7 @@ const mobile=await page.evaluate(()=>{
   return getComputedStyle(p).display;
 });
 if(mobile!=="flex") throw new Error("Layout mobile falhou");
+const beforeReload=await page.evaluate(()=>document.querySelector("#editor").value);
 await page.reload();
 await page.waitForTimeout(150);
 const restored=await page.evaluate(()=>({
@@ -343,7 +344,8 @@ const restored=await page.evaluate(()=>({
   status:document.querySelector("#status")?.textContent||"",
   lines:document.querySelector("#line-numbers")?.textContent||""
 }));
-if(restored.value!=="const js = true;"||!restored.status.includes("Sessão anterior recuperada")||restored.lines!=="1") {
+const expectedLines=beforeReload.split("\n").map((_,i)=>String(i+1)).join("\n");
+if(restored.value!==beforeReload||!restored.status.includes("Sessão anterior recuperada")||restored.lines!==expectedLines) {
   throw new Error("Persistência após F5 falhou: "+JSON.stringify(restored));
 }
 

@@ -260,7 +260,13 @@ if(!generated.includes("<!doctype html>")||!generated.includes("REINO DOS 16 TUR
 await page.evaluate(() => window.DevAnabel.run(document.querySelector("#editor").value));
 await page.locator("#sandbox").waitFor({state:"attached"});
 const gameFrame=page.frameLocator("#sandbox");
-await gameFrame.locator("h1").waitFor({state:"visible",timeout:5000});
+try{
+  await gameFrame.locator("h1").waitFor({state:"visible",timeout:5000});
+}catch(err){
+  const sandboxSrc=await page.evaluate(()=>document.querySelector("#sandbox").src);
+  const frames=page.frames().map(f=>f.url()).join(" , ");
+  throw new Error("Jogo não apareceu no Sandbox: "+err.message+" | src: "+sandboxSrc+" | frames: "+frames+" | erros: "+errors.join(" || "));
+}
 const frameText=await gameFrame.locator("body").innerText();
 if(!frameText.includes("REINO DOS 16 TURNOS")) throw new Error("Sandbox não executou o jogo");
 

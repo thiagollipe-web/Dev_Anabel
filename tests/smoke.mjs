@@ -294,7 +294,10 @@ const autoFile=await page.evaluate(()=>({
   history:window.DevAnabel.state.history.filter(x=>x.includes("GATILHO AUTÔNOMO")),
   candidates:window.DevAnabel.state.autonomous.candidateCount
 }));
-if(autoFile.history.length<1||autoFile.candidates<1) throw new Error("Gatilho autônomo de arquivo não disparou");
+if(autoFile.history.length<1||autoFile.candidates<1){
+  const dbg=await page.evaluate(()=>({tail:window.DevAnabel.state.history.slice(-12),auto:window.DevAnabel.state.autonomous}));
+  throw new Error("Gatilho autônomo de arquivo não disparou: "+JSON.stringify({gatilho:autoFile.history,candidatos:autoFile.candidates,ultimaBusca:dbg.auto.lastQuery,motivo:dbg.auto.lastReason,historico:dbg.tail})+" | erros: "+errors.join(" || "));
+}
 
 await page.evaluate(()=>window.DevAnabel.loadUrl("https://github.com/test/repo/blob/main/app.js"));
 await page.waitForTimeout(100);

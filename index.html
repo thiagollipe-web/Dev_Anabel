@@ -197,7 +197,7 @@ canvas{display:block;background:#000;border:2px solid var(--border);box-shadow:0
   function revokeSandbox(){
     const oldUrl=state.sandboxUrl;
     state.sandboxUrl="";
-    if(oldUrl){try{sandbox.src="about:blank";}catch(e){}try{URL.revokeObjectURL(oldUrl);}catch(e){}}
+    if(oldUrl){try{URL.revokeObjectURL(oldUrl);}catch(e){}}
     runtimeKind="";pythonRuntimeReady=false;pendingPythonCode=null;
   }
   function detectLanguage(code){
